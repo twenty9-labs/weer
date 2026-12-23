@@ -27,7 +27,7 @@ Ongeveer 2 verzoeken per 5 minuten, hoeveel mensen er ook kijken: ruim onder de 
 
 ## Online zetten
 
-Verander eerst het adres bij `routes` in `wrangler.jsonc` in dat van jezelf. Koppel daarna de repo in het dashboard van Cloudflare onder _Workers & Pages_, met `weer` als naam en `npm run build` als build command. Zet de sleutel bij de Worker onder _Settings > Variables and Secrets_ als geheim `KNMI_KEY`. Vanaf dan zet elke push naar `main` de nieuwe versie online.
+Verander eerst het adres bij `routes` in `wrangler.jsonc` in dat van jezelf. Koppel daarna de repo in het dashboard van Cloudflare onder _Workers & Pages_, met `weer` als naam en `npm run build` als build command. Zet de sleutel bij de Worker onder _Settings > Variables and Secrets_ als `KNMI_KEY`, met type *Secret*. Een gewone variabele (*Text*) verdwijnt bij de volgende push. Vanaf dan zet elke push naar `main` de nieuwe versie online.
 
 ## Gegevens en licentie
 
