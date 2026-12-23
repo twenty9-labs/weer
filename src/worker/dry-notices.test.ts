@@ -4,7 +4,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { madeAt, rainAt, readForecast } from '../shared/forecast'
 import { MAP } from '../shared/projection'
-import { askSchema, DryNotices, noticeOf, type Waiter } from './dry-notices'
+import {
+  askSchema,
+  DryNotices,
+  noticeOf,
+  type Result,
+  type Shelf,
+  type Waiter,
+} from './dry-notices'
 
 const NAME = 'RAD_NL25_RAC_FM_202612231055.h5'
 const MADE = madeAt(NAME)
@@ -36,23 +43,42 @@ const ask = (cell: { x: number; y: number }, endpoint = 'a') => ({
   look: MADE,
 })
 
+const askTest = (endpoint = 'a') => {
+  const { subscription, language } = ask(DRY, endpoint)
+  return { subscription, language, test: true as const }
+}
+
+function shelf<T extends { id: string }>(): Shelf<T> {
+  const kept = new Map<string, T>()
+  return {
+    all: () => [...kept.values()],
+    get: (id) => kept.get(id),
+    put: (one) => kept.set(one.id, one),
+    remove: (id) => kept.delete(id),
+  }
+}
+
 function setUp() {
-  const kept = new Map<string, Waiter>()
-  const world = { now: MADE, status: 201, reads: 0, file: true }
+  const store = { waiters: shelf<Waiter>(), results: shelf<Result>() }
+  const world = {
+    now: MADE,
+    status: 201, // 0: no answer
+    reads: 0,
+    file: true,
+    during: undefined as (() => void) | undefined, // while the forecast is read
+  }
   const sent: string[] = []
   const notices = new DryNotices(
-    {
-      all: () => [...kept.values()],
-      put: (one) => kept.set(one.id, one),
-      remove: (id) => kept.delete(id),
-    },
+    store,
     {
       latest: async () => {
         world.reads++
+        world.during?.()
         return world.file ? { name: NAME, bytes: buffer } : undefined
       },
       send: async (to, { title }) => {
         sent.push(`${to.endpoint.split('/').pop()}: ${title}`)
+        if (!world.status) throw new Error('timeout')
         return world.status
       },
     },
@@ -62,7 +88,13 @@ function setUp() {
     const next = notices.next()
     return next === undefined ? undefined : (next - world.now) / MINUTE
   }
-  return { notices, world, sent, minutesToNext }
+  // Many checks while the forecast is still good, and one after half a day.
+  const waitLong = async () => {
+    for (let i = 0; i < 24; i++) await notices.check()
+    world.now += 12 * 60 * MINUTE
+    await notices.check()
+  }
+  return { notices, world, sent, store, minutesToNext, waitLong }
 }
 
 beforeEach(() => {
@@ -118,15 +150,94 @@ test('tries again later without a new forecast or push service', async () => {
 })
 
 test('stops when the app is gone from the phone, and after half a day', async () => {
-  const { notices, world, sent, minutesToNext } = setUp()
+  const { notices, world, sent, store, minutesToNext } = setUp()
   world.status = 410
-  notices.ask(ask(DRY))
+  const id = notices.ask(ask(DRY)) ?? ''
   await notices.check()
-  expect(minutesToNext()).toBeUndefined()
+  expect(store.waiters.all()).toEqual([])
+  expect(notices.stateOf(id)).toEqual({ waiting: false, status: 410 })
+  expect(store.results.all()).toEqual([{ id, status: 410, at: MADE }])
   notices.ask(ask(DRY))
   world.now += 12 * 60 * MINUTE
   await notices.check()
   expect([sent.length, minutesToNext()]).toEqual([1, undefined])
+})
+
+test.each([201, 0, 410, 500])(
+  'never a second notice after answer %i',
+  async (status) => {
+    const { notices, world, sent, store, minutesToNext, waitLong } = setUp()
+    world.status = status
+    notices.ask(ask(DRY))
+    const id = notices.ask(askTest()) ?? ''
+    world.now += MINUTE
+    await notices.check()
+    expect(store.waiters.all()).toEqual([])
+    expect(notices.stateOf(id)).toEqual({ waiting: false, status })
+    world.status = 201
+    await waitLong()
+    expect(sent.toSorted()).toEqual(['a: Droog in Utrecht', 'a: Testmelding'])
+    expect([store.results.all(), minutesToNext()]).toEqual([[], undefined])
+  },
+)
+
+test('nothing comes after it is stopped, also during a check', async () => {
+  const { notices, world, sent, minutesToNext, waitLong } = setUp()
+  notices.stop(notices.ask(ask(DRY)) ?? '')
+  notices.stop(notices.ask(askTest()) ?? '')
+  expect(minutesToNext()).toBeUndefined()
+  const id = notices.ask(ask(DRY)) ?? ''
+  world.during = () => notices.stop(id)
+  await notices.check()
+  await waitLong()
+  expect([sent, world.reads, minutesToNext()]).toEqual([[], 1, undefined])
+})
+
+test('not sent again when the Worker stopped halfway', async () => {
+  const { notices, world, sent, store } = setUp()
+  const ids = [notices.ask(ask(DRY)), notices.ask(askTest())]
+  for (const one of store.waiters.all())
+    store.waiters.put({ ...one, sending: true })
+  world.now += MINUTE
+  await notices.check()
+  expect([sent, store.waiters.all()]).toEqual([[], []])
+  for (const id of ids) expect(notices.stateOf(id ?? '').status).toBe(0)
+})
+
+test('a test comes after a minute, next to a notice that waits', async () => {
+  const { notices, world, sent, store, minutesToNext } = setUp()
+  const dry = notices.ask({ ...ask(STOPS_AT_20), look: MADE + 30 * MINUTE })
+  notices.ask(askTest())
+  const id = notices.ask(askTest()) ?? '' // instead of the first
+  expect(minutesToNext()).toBe(1)
+  world.now += MINUTE - 1
+  await notices.check()
+  expect([sent, notices.stateOf(id).waiting]).toEqual([[], true])
+  world.now += 1
+  await notices.check()
+  expect(sent).toEqual(['a: Testmelding'])
+  expect(store.waiters.all().map((one) => one.id)).toEqual([dry])
+  expect([world.reads, minutesToNext()]).toEqual([0, 29])
+  // Asking for a place leaves a test alone too.
+  const again = notices.ask(askTest()) ?? ''
+  notices.ask(ask(DRY))
+  expect(notices.stateOf(again).waiting).toBe(true)
+})
+
+test('a test is not tried again when the service is busy', async () => {
+  const { notices, world, sent, store } = setUp()
+  world.status = 503
+  notices.ask(askTest())
+  world.now += MINUTE
+  await notices.check()
+  expect([sent.length, store.waiters.all()]).toEqual([1, []])
+})
+
+test('tests count for how many may wait', () => {
+  const { notices } = setUp()
+  for (let i = 0; i < 200; i++) notices.ask(askTest(`${i}`))
+  expect(notices.ask(askTest('more'))).toBeNull()
+  expect(notices.ask(askTest('7'))).not.toBeNull()
 })
 
 test('says how long it stays dry', () => {
@@ -137,10 +248,12 @@ test('says how long it stays dry', () => {
   expect(noticeOf(nl, { until, again }, at)).toEqual({
     title: 'Droog in Utrecht',
     body: 'Om 14:35 gaat het weer regenen, dus je hebt 30 minuten.',
+    tag: 'dry',
   })
   expect(noticeOf({ name: '', language: 'en' }, { until }, at)).toEqual({
     title: 'It is dry',
     body: 'It stays dry until at least 15:35.',
+    tag: 'dry',
   })
 })
 
@@ -158,4 +271,6 @@ test.each([
   const question = ask(DRY)
   question.subscription.endpoint = endpoint
   expect(askSchema.safeParse(question).success).toBe(fits)
+  const test = { ...askTest(), subscription: question.subscription }
+  expect(askSchema.safeParse(test).success).toBe(fits)
 })

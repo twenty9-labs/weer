@@ -5,7 +5,8 @@ import { MAP } from '../shared/projection'
 import { upcoming } from '../shared/rain'
 import type { Kept } from './latest'
 
-// Who wants to know when it is dry. Everybody gets one notice, and is then forgotten.
+// Who wants to know when it is dry. Everybody gets one notice, and is then forgotten. A test takes
+// the same way after a minute, whatever the weather, to see whether notices arrive on a device.
 
 // Only the services of the browsers, or anybody could let us send requests to any address.
 const SERVICES =
@@ -17,26 +18,46 @@ const isService = (endpoint: string) => {
 
 const short = (most: number) => z.string().check(z.maxLength(most))
 const cell = (size: number) => z.int().check(z.gte(0), z.lt(size))
-export const askSchema = z.object({
+const device = {
   subscription: z.object({
     endpoint: short(1000).check(z.refine(isService)),
     keys: z.object({ p256dh: short(100), auth: short(50) }),
   }),
+  language: z.enum(['nl', 'en']),
+}
+const drySchema = z.object({
+  ...device,
   name: short(100), // empty for where the device is
   x: cell(MAP.width), // which cell of the map: a square kilometre is all that we need
   y: cell(MAP.height),
-  language: z.enum(['nl', 'en']),
   look: z.number(), // when, as the page worked out with lookForDry
 })
+const testSchema = z.object({ ...device, test: z.literal(true) })
+export const askSchema = z.union([testSchema, drySchema])
 type Ask = z.infer<typeof askSchema>
-export type Waiter = Ask & { id: string; asked: number } // times are in seconds
 
-export type Notice = { title: string; body: string }
-export type Store = {
-  all: () => Waiter[]
-  put: (waiter: Waiter) => void
+type Asked = {
+  id: string
+  asked: number // times are in seconds
+  look: number
+  sending?: true
+}
+type DryWaiter = z.infer<typeof drySchema> & Asked
+type TestWaiter = z.infer<typeof testSchema> & Asked
+export type Waiter = DryWaiter | TestWaiter
+const isTest = (one: Ask | Waiter) => 'test' in one
+
+// What the push service answered, for the page to tell. Without the address or the place.
+export type Result = { id: string; status: number; at: number }
+
+export type Notice = { title: string; body: string; tag: 'dry' | 'test' }
+export type Shelf<T> = {
+  all: () => T[]
+  get: (id: string) => T | undefined
+  put: (one: T) => void
   remove: (id: string) => void
 }
+export type Store = { waiters: Shelf<Waiter>; results: Shelf<Result> }
 type Sources = {
   latest: () => Promise<Kept | undefined>
   send: (to: Ask['subscription'], notice: Notice) => Promise<number> // the status
@@ -46,7 +67,10 @@ const MINUTE = 60
 const RETRY = 5 * MINUTE
 const OLD = 20 * MINUTE // a forecast that says nothing about now
 const GIVE_UP = 12 * 60 * MINUTE
-const MOST = 200 // people who wait
+const KEEP_RESULT = 12 * 60 * MINUTE
+const NO_ANSWER = 0 // instead of a status
+const NOT_NOW = [429, 503] // surely not delivered, so trying again cannot give a second notice
+const MOST = 200 // people who wait, and results
 const AT_ONCE = 40 // a Worker may do 50 requests at a time
 
 export class DryNotices {
@@ -64,52 +88,107 @@ export class DryNotices {
     this.now = now
   }
 
-  // The id is the only way to ask about it or to stop it. A device waits for one place at a time.
+  // The id is the only way to ask about it or to stop it. A device waits for one place at a time,
+  // and for one test.
   ask(ask: Ask) {
-    const all = this.store.all()
+    const { waiters } = this.store
+    const all = waiters.all()
     const { endpoint } = ask.subscription
-    const same = all.filter((one) => one.subscription.endpoint === endpoint)
-    for (const { id } of same) this.store.remove(id)
+    const same = all.filter(
+      (one) =>
+        one.subscription.endpoint === endpoint && isTest(one) === isTest(ask),
+    )
+    for (const { id } of same) waiters.remove(id)
     if (all.length - same.length >= MOST) return null
     const now = this.now()
-    const look = Math.min(Math.max(ask.look, now + MINUTE), now + 60 * MINUTE)
+    const wanted = 'test' in ask ? now : ask.look
+    const look = Math.min(Math.max(wanted, now + MINUTE), now + 60 * MINUTE)
     const id = crypto.randomUUID()
-    this.store.put({ ...ask, look, id, asked: now })
+    waiters.put({ ...ask, look, id, asked: now })
     return id
   }
 
-  // When there is something to do, or undefined when nobody waits.
+  // A status is only there for a test, and for a notice that was not delivered.
+  stateOf(id: string) {
+    const { waiters, results } = this.store
+    return {
+      waiting: waiters.get(id) !== undefined,
+      status: results.get(id)?.status,
+    }
+  }
+
+  stop(id: string) {
+    this.store.waiters.remove(id)
+    this.store.results.remove(id)
+  }
+
+  // When there is something to do, or undefined when there is nothing left.
   next() {
-    const looks = this.store.all().map(({ look }) => look)
-    return looks.length ? Math.min(...looks) : undefined
+    const { waiters, results } = this.store
+    const moments = [
+      ...waiters.all().map(({ look }) => look),
+      ...results.all().map(({ at }) => at + KEEP_RESULT),
+    ]
+    return moments.length ? Math.min(...moments) : undefined
   }
 
   // Reads the forecast once for everybody whose turn it is, also for who is next within a minute.
+  // A test really waits that minute: someone has to close the app first.
   async check() {
     const now = this.now()
-    const due = this.store
+    const { waiters, results } = this.store
+    for (const { id, at } of results.all())
+      if (now - at >= KEEP_RESULT) results.remove(id)
+    const due = waiters
       .all()
-      .filter(({ look }) => look <= now + MINUTE)
+      .filter((one) => one.look <= (isTest(one) ? now : now + MINUTE))
       .slice(0, AT_ONCE)
-    const waiting = due.filter(({ asked }) => now - asked < GIVE_UP)
-    for (const one of due) if (!waiting.includes(one)) this.store.remove(one.id)
+    const waiting: DryWaiter[] = []
+    for (const one of due) {
+      // The Worker stopped while it was sending, so the notice may have arrived.
+      if (one.sending) this.finish(one, NO_ANSWER)
+      else if ('test' in one) await this.deliver(one, testNotice(one.language))
+      else if (now - one.asked < GIVE_UP) waiting.push(one)
+      else waiters.remove(one.id)
+    }
     if (!waiting.length) return
     const forecast = await this.forecast().catch((error) => {
       console.warn(String(error))
     })
     for (const one of waiting) {
+      if (!waiters.get(one.id)) continue // stopped in the meantime
       if (!forecast) {
-        this.store.put({ ...one, look: now + RETRY })
+        waiters.put({ ...one, look: now + RETRY })
         continue
       }
       const rain = rainAt(forecast, one)
       const steps = forecast.steps.map(({ at }, i) => ({ at, rain: rain[i] }))
       const found = lookForDry(upcoming(steps, now), now)
-      if (!found.dry) this.store.put({ ...one, look: found.look })
-      else if (await this.sent(one, noticeOf(one, found, now)))
-        this.store.remove(one.id)
-      else this.store.put({ ...one, look: now + RETRY })
+      if (found.dry) await this.deliver(one, noticeOf(one, found, now))
+      else waiters.put({ ...one, look: found.look })
     }
+  }
+
+  // Never more than one notice: without a clear answer it may have arrived, so that is the end too.
+  private async deliver(one: Waiter, notice: Notice) {
+    const { waiters } = this.store
+    if (!waiters.get(one.id)) return
+    waiters.put({ ...one, sending: true })
+    const status = await this.send(one, notice)
+    if (!waiters.get(one.id)) return // stopped in the meantime
+    if (NOT_NOW.includes(status) && !isTest(one))
+      waiters.put({ ...one, look: this.now() + RETRY })
+    else this.finish(one, status)
+  }
+
+  private finish(one: Waiter, status: number) {
+    const { waiters, results } = this.store
+    waiters.remove(one.id)
+    const arrived = status >= 200 && status < 300
+    if (arrived && !isTest(one)) return
+    const old = results.all().sort((a, b) => b.at - a.at)
+    for (const { id } of old.slice(MOST - 1)) results.remove(id)
+    results.put({ id: one.id, status, at: this.now() })
   }
 
   private async forecast() {
@@ -120,15 +199,14 @@ export class DryNotices {
     return readForecast(kept.bytes, made)
   }
 
-  // Also done when the service refuses it for good, as when the app was removed from the phone.
-  private async sent(to: Waiter, notice: Notice) {
+  private async send(to: Waiter, notice: Notice) {
     try {
       const status = await this.sources.send(to.subscription, notice)
       if (status >= 300) console.warn(`the push service answers ${status}`)
-      return status < 500 && status !== 429
+      return status
     } catch (error) {
       console.warn(String(error))
-      return false
+      return NO_ANSWER
     }
   }
 }
@@ -144,7 +222,7 @@ const clock = (at: number, language: Waiter['language']) =>
   )
 
 export function noticeOf(
-  { name, language }: Pick<Waiter, 'name' | 'language'>,
+  { name, language }: Pick<DryWaiter, 'name' | 'language'>,
   { until, again }: { until: number; again?: number },
   now: number,
 ): Notice {
@@ -156,11 +234,18 @@ export function noticeOf(
       body: again
         ? `Om ${at} gaat het weer regenen, dus je hebt ${minutes} minuten.`
         : `Het blijft zeker tot ${at} droog.`,
+      tag: 'dry',
     }
   return {
     title: name ? `Dry in ${name}` : 'It is dry',
     body: again
       ? `It starts raining again at ${at}, so you have ${minutes} minutes.`
       : `It stays dry until at least ${at}.`,
+    tag: 'dry',
   }
 }
+
+const testNotice = (language: Waiter['language']): Notice =>
+  language === 'nl'
+    ? { title: 'Testmelding', body: 'Meldingen komen aan.', tag: 'test' }
+    : { title: 'Test notice', body: 'Notices arrive.', tag: 'test' }

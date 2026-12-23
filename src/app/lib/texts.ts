@@ -108,7 +108,8 @@ export const dryTexts = texts({
     nl: (name: string) => `Je krijgt een melding als het droog is in ${name}.`,
     en: (name: string) => `You get a notice when it is dry in ${name}.`,
   },
-  stop: { nl: 'Toch niet', en: 'Never mind' },
+  stop: { nl: 'Melding uitzetten', en: 'Turn off notice' },
+  stopTest: { nl: 'Testmelding uitzetten', en: 'Turn off test notice' },
   install: {
     nl: 'Zet de app eerst op je beginscherm: tik in Safari op Deel en dan op Zet op beginscherm. Open hem daar, en probeer het opnieuw.',
     en: 'First put the app on your home screen: in Safari tap Share, then Add to Home Screen. Open it there, and try again.',
@@ -124,5 +125,32 @@ export const dryTexts = texts({
   failed: {
     nl: 'Dat lukt nu niet. Probeer het straks nog eens.',
     en: 'That does not work now. Try again in a moment.',
+  },
+  refused: {
+    nl: 'Je browser kan nu geen meldingen ontvangen. Kijk of meldingen aanstaan bij de instellingen van je browser, en probeer het opnieuw.',
+    en: 'Your browser cannot receive notifications now. Check that they are on in the settings of your browser, and try again.',
+  },
+  notDelivered: {
+    nl: (status: number) =>
+      status
+        ? `De melding is niet bezorgd: de meldingsdienst van je browser weigerde hem (code ${status}). Vraag een nieuwe aan.`
+        : 'De melding is misschien niet bezorgd: de meldingsdienst van je browser gaf geen antwoord. Vraag een nieuwe aan.',
+    en: (status: number) =>
+      status
+        ? `The notice was not delivered: the push service of your browser refused it (code ${status}). Ask for a new one.`
+        : 'The notice may not be delivered: the push service of your browser gave no answer. Ask for a new one.',
+  },
+  test: { nl: 'Stuur een testmelding', en: 'Send a test notice' },
+  testComes: {
+    nl: 'Sluit de app en wacht een minuut. Dan komt er één melding.',
+    en: 'Close the app and wait a minute. Then you get one notice.',
+  },
+  testSent: {
+    nl: 'De testmelding is verstuurd.',
+    en: 'The test notice was sent.',
+  },
+  testHelp: {
+    nl: 'Komt er niets? Sta op Android achtergrondactiviteit toe voor je browser, zoals Brave, en zet het batterijgebruik op onbeperkt: Instellingen > Apps > je browser > Batterij.',
+    en: 'Nothing arrives? On Android allow background activity for your browser, such as Brave, and set its battery usage to unrestricted: Settings > Apps > your browser > Battery.',
   },
 })

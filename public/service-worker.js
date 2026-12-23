@@ -12,14 +12,16 @@ addEventListener('fetch', (event) => {
     event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)))
 })
 
-// It is dry, see dry-notices.ts. With the same tag a second one replaces the first.
+// See dry-notices.ts. With the same tag a second one replaces the first, and `renotify` lets it be
+// heard: without that Android replaces an old notice in silence.
 addEventListener('push', (event) => {
-  const { title, body } = event.data.json()
+  const { title, body, tag } = event.data.json()
   event.waitUntil(
     registration.showNotification(title, {
       body,
       icon: '/icon-192.png',
-      tag: 'dry',
+      tag: tag ?? 'dry',
+      renotify: true,
     }),
   )
 })
