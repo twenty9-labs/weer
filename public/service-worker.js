@@ -1,4 +1,4 @@
-// Only for when there is no connection: then the installed app says so, instead of the browser.
+// When there is no connection, the installed app says so instead of the browser.
 // Without .html: Cloudflare redirects that, and a browser refuses a page that was redirected.
 const OFFLINE = '/offline'
 
@@ -10,4 +10,25 @@ addEventListener('install', (event) => {
 addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate')
     event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)))
+})
+
+// It is dry, see dry-notices.ts. With the same tag a second one replaces the first.
+addEventListener('push', (event) => {
+  const { title, body } = event.data.json()
+  event.waitUntil(
+    registration.showNotification(title, {
+      body,
+      icon: '/icon-192.png',
+      tag: 'dry',
+    }),
+  )
+})
+
+addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(([open]) => (open ? open.focus() : clients.openWindow('/'))),
+  )
 })

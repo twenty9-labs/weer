@@ -93,3 +93,32 @@ export const rainTexts = texts({
   much: { nl: 'Zwaar', en: 'Heavy' },
   middle: { nl: 'Matig', en: 'Moderate' },
 })
+
+export const dryTexts = texts({
+  ask: { nl: 'Meld me als het droog is', en: 'Tell me when it is dry' },
+  comes: {
+    nl: 'Je krijgt een melding als het droog is.',
+    en: 'You get a notice when it is dry.',
+  },
+  comesFor: {
+    nl: (name: string) => `Je krijgt een melding als het droog is in ${name}.`,
+    en: (name: string) => `You get a notice when it is dry in ${name}.`,
+  },
+  stop: { nl: 'Toch niet', en: 'Never mind' },
+  install: {
+    nl: 'Zet de app eerst op je beginscherm: tik in Safari op Deel en dan op Zet op beginscherm. Open hem daar, en probeer het opnieuw.',
+    en: 'First put the app on your home screen: in Safari tap Share, then Add to Home Screen. Open it there, and try again.',
+  },
+  denied: {
+    nl: 'Meldingen staan uit voor deze app. Je zet ze aan bij de instellingen van je telefoon of browser.',
+    en: 'Notifications are off for this app. You can turn them on in the settings of your phone or browser.',
+  },
+  brave: {
+    nl: 'Brave houdt meldingen tegen. Zet bij Instellingen > Privacy en beveiliging aan dat Brave de Google-diensten voor pushberichten gebruikt, start Brave opnieuw en probeer het nog eens.',
+    en: 'Brave blocks notifications. In Settings > Privacy and security turn on the use of Google services for push messaging, restart Brave and try again.',
+  },
+  failed: {
+    nl: 'Dat lukt nu niet. Probeer het straks nog eens.',
+    en: 'That does not work now. Try again in a moment.',
+  },
+})

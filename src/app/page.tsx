@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 
 import { rainAt } from '../shared/forecast'
 import { onMap } from '../shared/projection'
+import { type Step, upcoming, type Verdict, verdictOf } from '../shared/rain'
+import { DryButton } from './components/dry-button'
 import { PlacePicker } from './components/place-picker'
 import { RainChart } from './components/rain-chart'
 import { RainMap } from './components/rain-map'
@@ -12,7 +14,6 @@ import { Alert, AlertDescription } from './components/ui/alert'
 import { Button } from './components/ui/button'
 import { clock, useTexts } from './lib/language'
 import { type Place, usePlaces } from './lib/places'
-import { type Step, upcoming, type Verdict, verdictOf } from './lib/rain'
 import { rainTexts, siteTexts } from './lib/texts'
 import { isOutdated, type State, useForecast } from './lib/use-forecast'
 
@@ -58,6 +59,9 @@ function Forecasted({ place }: { place: Place | undefined }) {
       <div className="min-w-0 space-y-5 lg:pt-5">
         {data && shown && isOutdated(state) && <Outdated made={data.made} />}
         <Answer state={state} steps={steps} place={place} inside={!!at} />
+        {place && at && rain && shown && 'now' in state && (
+          <DryButton name={place.name} at={at} steps={steps} now={state.now} />
+        )}
         {rain && shown && (
           <RainChart
             steps={steps}
