@@ -110,13 +110,24 @@ async function askFor(
   }
 }
 
+// One after the other: in a new browser two at the same time each get their own address, and only
+// one of those works.
+let subscribing: Promise<unknown> = Promise.resolve()
+function subscribe(key: string) {
+  const next = subscribing.then(async () => {
+    const { pushManager } = await navigator.serviceWorker.ready
+    return pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    })
+  })
+  subscribing = next.catch(() => {})
+  return next
+}
+
 async function ask(question: object) {
   const { key } = await answer<{ key: string }>(await fetch('/api/dry'))
-  const { pushManager } = await navigator.serviceWorker.ready
-  const subscription = await pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: key,
-  })
+  const subscription = await subscribe(key)
   const res = await fetch('/api/dry', {
     method: 'POST',
     body: JSON.stringify({

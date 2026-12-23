@@ -20,7 +20,7 @@ addEventListener('push', (event) => {
     registration.showNotification(title, {
       body,
       icon: '/icon-192.png',
-      tag,
+      tag: tag ?? 'dry',
       renotify: true,
     }),
   )
