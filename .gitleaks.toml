@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+# The key of the KNMI is base64 of {"org":…
+[[rules]]
+id = "knmi-key"
+description = "A key for the KNMI Data Platform"
+regex = '''eyJvcmci[A-Za-z0-9+/=_-]{20,}'''
