@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "weer",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "weer.twenty9.dev", "custom_domain": true }],
+  // Only /api/ runs code. The rest are files, which cost nothing.
+  "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [{ "name": "FORECAST", "class_name": "Forecast" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Forecast"] }],
+  // No logs: they would have the words that people search for.
+  "observability": { "enabled": false }
+}

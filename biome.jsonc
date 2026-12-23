@@ -1,0 +1,88 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/react",
+    "ultracite/biome/vitest"
+  ],
+  "files": {
+    "includes": [
+      // copies of shadcn, kept as they came
+      "!!src/app/components/ui",
+      "!!src/app/shadcn.css",
+      "!!dist",
+      "!!.wrangler"
+    ]
+  },
+  // Our style, where it differs from Ultracite.
+  "formatter": { "lineWidth": 80 },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded",
+      "trailingCommas": "all"
+    }
+  },
+  "css": { "formatter": { "lineWidth": 80 } },
+  "json": { "formatter": { "lineWidth": 80 } },
+  "assist": {
+    "actions": {
+      "source": {
+        "useSortedAttributes": "off", // JSX props stay in the order that reads best: key, what it is, then handlers
+        "useSortedProperties": "off" // CSS order can matter, as with a shorthand after a longhand
+      }
+    }
+  },
+  "linter": {
+    "rules": {
+      "a11y": {
+        "noNoninteractiveElementInteractions": "off" // flags onError on an image, and the draggable card that opens with Enter
+      },
+      "correctness": {
+        "useImageSize": "off" // the map fills a box with a fixed aspect ratio, so nothing shifts
+      },
+      "complexity": {
+        "useSimplifiedLogicExpression": "off" // wants !(a || b) for !a && !b, which reads worse
+      },
+      "performance": {
+        "noAwaitInLoops": "off", // our loops wait on purpose: one page after the other
+        "noJsxPropsBind": "off", // inline handlers are how React code is written; no measured cost here
+        "useTopLevelRegex": "off" // engines compile a regex literal once; moving them away only spreads the code
+      },
+      "style": {
+        "noIncrementDecrement": "off", // our style
+        "noMultiAssign": "off", // a = b = undefined resets together what belongs together
+        "noNegationElse": "off", // the usual case first reads better than a fixed rule
+        "noNestedTernary": "off", // short choices in JSX are fine; a deep one gets a name
+        "useAtIndex": "off", // at(-1) may be undefined, where TypeScript trusts [length - 1]
+        "useBlockStatements": "off", // our style: if (x) return on one line
+        "useConsistentTestIt": "off", // we use test() everywhere, also inside describe
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": { "style": "type" }
+        },
+        "useDefaultSwitchClause": "off", // TypeScript checks that a switch over a union is complete
+        "useImportType": { "level": "error", "options": { "style": "auto" } },
+        "useNamedCaptureGroup": "off", // short regexes with one group
+        "useUnicodeRegex": "off" // our patterns are ASCII; the flag changes how escapes are read
+      },
+      "suspicious": {
+        "noBitwiseOperators": "off", // colours are three bytes in one number
+        "noEmptyBlockStatements": "off", // () => {} and .catch(() => {}) say "nothing to do" on purpose
+        "noEqualsToNull": "off", // == null for null and undefined together is our style
+        "noLeakedRender": "off", // without types it also flags booleans and strings, which render nothing
+        "noNestedPromises": "off", // flags .catch(() => {}) inside a callback
+        "noReturnAssign": "off", // (event) => (still = true) in listeners
+        "noShadow": "off", // a callback parameter with the name of what it updates is clear
+        "noUnknownAttribute": {
+          "level": "error",
+          "options": { "ignore": ["blocking"] }
+        }, // blocking="render" is new
+        "noUnnecessaryConditions": "off", // without types it misreads refs that change later as always false
+        "useAwait": "off", // async without await keeps a thrown error a rejection, as callers expect
+        "useBaseline": "off" // we target current browsers
+      }
+    }
+  }
+}
