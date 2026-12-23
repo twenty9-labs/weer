@@ -96,6 +96,10 @@ export const rainTexts = texts({
 
 export const dryTexts = texts({
   ask: { nl: 'Meld me als het droog is', en: 'Tell me when it is dry' },
+  whenItRains: {
+    nl: 'Regent het, dan kun je hier een melding vragen voor als het droog is.',
+    en: 'When it rains, you can ask here for a notice when it is dry.',
+  },
   comes: {
     nl: 'Je krijgt een melding als het droog is.',
     en: 'You get a notice when it is dry.',
