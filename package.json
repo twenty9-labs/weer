@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "check": "npm run lint && npm run types && npm test",
+    "check": "pnpm run lint && pnpm run types && pnpm test",
     "dev": "vite build && (wrangler dev & vite)",
     "fix": "biome check --write .",
     "lint": "biome ci --error-on-warnings .",
@@ -44,6 +44,7 @@
     "vitest": "4.1.12",
     "wrangler": "4.174.0"
   },
+  "packageManager": "pnpm@11.29.1",
   "engines": {
     "node": ">=24"
   }
