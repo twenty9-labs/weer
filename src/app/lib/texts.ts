@@ -109,7 +109,6 @@ export const dryTexts = texts({
     en: (name: string) => `You get a notice when it is dry in ${name}.`,
   },
   stop: { nl: 'Melding uitzetten', en: 'Turn off notice' },
-  stopTest: { nl: 'Testmelding uitzetten', en: 'Turn off test notice' },
   install: {
     nl: 'Zet de app eerst op je beginscherm: tik in Safari op Deel en dan op Zet op beginscherm. Open hem daar, en probeer het opnieuw.',
     en: 'First put the app on your home screen: in Safari tap Share, then Add to Home Screen. Open it there, and try again.',
@@ -139,18 +138,5 @@ export const dryTexts = texts({
       status
         ? `The notice was not delivered: the push service of your browser refused it (code ${status}). Ask for a new one.`
         : 'The notice may not be delivered: the push service of your browser gave no answer. Ask for a new one.',
-  },
-  test: { nl: 'Stuur een testmelding', en: 'Send a test notice' },
-  testComes: {
-    nl: 'Sluit de app en wacht een minuut. Dan komt er één melding.',
-    en: 'Close the app and wait a minute. Then you get one notice.',
-  },
-  testSent: {
-    nl: 'De testmelding is verstuurd.',
-    en: 'The test notice was sent.',
-  },
-  testHelp: {
-    nl: 'Komt er niets? Sta op Android achtergrondactiviteit toe voor je browser, zoals Brave, en zet het batterijgebruik op onbeperkt: Instellingen > Apps > je browser > Batterij.',
-    en: 'Nothing arrives? On Android allow background activity for your browser, such as Brave, and set its battery usage to unrestricted: Settings > Apps > your browser > Battery.',
   },
 })

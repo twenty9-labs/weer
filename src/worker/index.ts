@@ -130,8 +130,8 @@ async function places(url: URL) {
   }
 }
 
-// GET /api/dry gives the key to subscribe with, and POST asks for a notice or a test. With
-// the id that it gives, GET tells whether it is still to come and DELETE stops it.
+// GET /api/dry gives the key to subscribe with, and POST asks for a notice. With the id
+// that it gives, GET tells whether it is still to come and DELETE stops it.
 async function dry(request: Request, env: Env, id: string) {
   const one = theOne(env)
   const headers = { 'Cache-Control': 'no-store' }
