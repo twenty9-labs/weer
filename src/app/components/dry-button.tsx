@@ -15,7 +15,8 @@ import { Button } from './ui/button'
 
 type Problem = 'denied' | 'failed' | 'brave' | 'install'
 
-// While it rains: one notice when it is dry, and then no more.
+// While it rains: one notice when it is dry, and then no more. In dry weather it only says that this
+// exists, or nobody would know.
 export function DryButton({
   name,
   at,
@@ -46,7 +47,14 @@ export function DryButton({
         </Button>
       </p>
     )
-  if (found.dry || possible === 'impossible') return null
+  if (possible === 'impossible') return null
+  if (found.dry)
+    return (
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <BellIcon className="size-4 shrink-0" />
+        {t.whenItRains}
+      </p>
+    )
   const ask = async () => {
     if (possible === 'after installing') return setProblem('install')
     setBusy(true)
