@@ -10,8 +10,6 @@ Een kleine Cloudflare Worker haalt elke vijf minuten één bestand voor heel Ned
 
 **Een melding als het droog is.** Regent het, dan kun je één melding vragen voor als het droog is. Alleen dan bewaart de Worker iets van je: de vierkante kilometer, de naam van de plek en het adres voor de melding. Dat gaat weg zodra de melding verstuurd is, als je hem uitzet, of na 12 uur. Lukt het versturen niet, dan bewaart de Worker nog hooguit 12 uur de foutcode, zonder plek of adres, zodat de app het kan zeggen. De Worker kijkt niet elke vijf minuten, maar slaapt tot het moment dat de voorspelling geeft: ongeveer vier keer kijken bij een uur regen, en nooit als niemand wacht. De melding is versleuteld en gaat via de dienst van je browser (Apple, Google, Mozilla of Microsoft).
 
-**Een testmelding.** Bij de voorkeuren kun je proberen of meldingen aankomen, ook als de app dicht is. Na een minuut komt er één, langs dezelfde weg. De Worker bewaart daarvoor alleen de taal en het adres voor de melding, en vergeet die zodra hij het geprobeerd heeft. Het antwoord van de dienst blijft hooguit 12 uur staan. Komt er niets aan op Android, sta dan achtergrondactiviteit toe voor je browser en zet het batterijgebruik op onbeperkt.
-
 Ongeveer 2 verzoeken per 5 minuten, hoeveel mensen er ook kijken: ruim onder de 1000 per uur die een sleutel van het KNMI mag doen. Lukt het niet, dan wacht de Worker steeds langer en blijft de vorige voorspelling staan. Is die ouder dan 20 minuten, dan zegt de pagina dat.
 
 | Map          | Wat                                                   |

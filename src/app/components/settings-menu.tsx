@@ -1,10 +1,8 @@
 import { UserRoundIcon } from 'lucide-react'
 
-import { isTestAsked } from '../lib/dry-notice'
 import { useTexts } from '../lib/language'
 import { setPreference, usePreference } from '../lib/preferences'
 import { siteTexts } from '../lib/texts'
-import { TestNotice } from './test-notice'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -16,9 +14,8 @@ export function SettingsMenu() {
   const t = useTexts(siteTexts)
   const language = usePreference('language')
   const theme = usePreference('theme')
-  // It opens by itself when someone comes back from a test, to tell how that went.
   return (
-    <Popover defaultOpen={isTestAsked()}>
+    <Popover>
       <PopoverTrigger
         aria-label={t.settings}
         className="focus-visible:ring-ring cursor-pointer rounded-full outline-none focus-visible:ring-3"
@@ -57,8 +54,7 @@ export function SettingsMenu() {
             ))}
           </fieldset>
         </div>
-        <TestNotice />
-        <p className="text-muted-foreground max-w-64 border-t pt-4 text-xs">
+        <p className="text-muted-foreground max-w-60 border-t pt-4 text-xs">
           {t.sources}
         </p>
       </PopoverContent>
