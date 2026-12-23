@@ -21,9 +21,9 @@ Een app die laat zien of het de komende twee uur gaat regenen op een plek in Ned
 
 ## Werken aan de code
 
-- `npm ci --ignore-scripts` in een nieuwe map, en `npm run dev` om te draaien. Daarvoor is een `.env` met een sleutel nodig.
-- `npm run check` doet opmaak, types en tests. `npm run fix` herstelt de opmaak, ook die van markdown.
-- `npm run build` moet ook slagen: dat zit in `check`, en Cloudflare doet het na het mergen.
+- `pnpm ci` in een nieuwe map, en `pnpm run dev` om te draaien. Daarvoor is een `.env` met een sleutel nodig.
+- `pnpm run check` doet opmaak, types en tests. `pnpm run fix` herstelt de opmaak, ook die van markdown.
+- `pnpm run build` moet ook slagen: dat zit in `check`, en Cloudflare doet het na het mergen.
 - Wat de Worker en de pagina delen staat in `src/shared`. Regels over regen en tijd horen daar, met een test.
 - `src/app/components/ui` zijn kopieën van shadcn. Laat ze zoals ze zijn.
 - Verandert `MAP` in `projection.ts`, dan moeten de lijnen in `outline.ts` opnieuw gemaakt worden.
