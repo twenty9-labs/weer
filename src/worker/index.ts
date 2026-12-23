@@ -1,14 +1,29 @@
 import { DurableObject } from 'cloudflare:workers'
 
-import { askSchema, DryNotices, type Waiter } from './dry-notices'
+import {
+  askSchema,
+  DryNotices,
+  type Result,
+  type Shelf,
+  type Waiter,
+} from './dry-notices'
 import { type Kept, Latest } from './latest'
 import { findPlaces } from './places'
 import { type Keys, makeKeys, push } from './push'
 
 const SITE = 'https://weer.twenty9.dev' // for the push services, to know who sends
-const WAITER = 'waiter-'
 
 type Env = { FORECAST: DurableObjectNamespace<Forecast>; KNMI_KEY?: string }
+
+const shelf = <T extends { id: string }>(
+  kv: SyncKvStorage,
+  prefix: string,
+): Shelf<T> => ({
+  all: () => [...kv.list<T>({ prefix })].map(([, one]) => one),
+  get: (id) => kv.get<T>(prefix + id),
+  put: (one) => kv.put(prefix + one.id, one),
+  remove: (id) => kv.delete(prefix + id),
+})
 
 // There is one of these in the whole world, so the KNMI is asked only once however many people
 // look. What it has stays for after a restart.
@@ -29,10 +44,8 @@ export class Forecast extends DurableObject<Env> {
     )
     this.notices = new DryNotices(
       {
-        all: () =>
-          [...kv.list<Waiter>({ prefix: WAITER })].map(([, one]) => one),
-        put: (waiter) => kv.put(WAITER + waiter.id, waiter),
-        remove: (id) => kv.delete(WAITER + id),
+        waiters: shelf<Waiter>(kv, 'waiter-'),
+        results: shelf<Result>(kv, 'result-'),
       },
       {
         latest: () => this.latest.get(),
@@ -60,16 +73,17 @@ export class Forecast extends DurableObject<Env> {
     return id
   }
 
-  isWaiting(id: string) {
-    return this.ctx.storage.kv.get(WAITER + id) !== undefined
+  stateOf(id: string) {
+    return this.notices.stateOf(id)
   }
 
   async stopNotice(id: string) {
-    this.ctx.storage.kv.delete(WAITER + id)
+    this.notices.stop(id)
     await this.setNext()
   }
 
-  // Runs only when somebody waits for a notice, at the moment that the forecast gives.
+  // Runs only when somebody waits for a notice, at the moment that the forecast gives, and to forget
+  // the result of one.
   async alarm() {
     await this.notices.check()
     await this.setNext()
@@ -116,15 +130,15 @@ async function places(url: URL) {
   }
 }
 
-// GET /api/dry gives the key to subscribe with, and POST asks for a notice. With the id that it
-// gives, GET tells whether it is still to come and DELETE stops it.
+// GET /api/dry gives the key to subscribe with, and POST asks for a notice or a test. With
+// the id that it gives, GET tells whether it is still to come and DELETE stops it.
 async function dry(request: Request, env: Env, id: string) {
   const one = theOne(env)
   const headers = { 'Cache-Control': 'no-store' }
   if (request.method === 'GET' && !id)
     return Response.json({ key: await one.pushKey() }, { headers })
   if (request.method === 'GET')
-    return Response.json({ waiting: await one.isWaiting(id) }, { headers })
+    return Response.json(await one.stateOf(id), { headers })
   // Not from the page of somebody else.
   if (request.headers.get('Sec-Fetch-Site') !== 'same-origin')
     return new Response('only from our own page', { status: 403 })
