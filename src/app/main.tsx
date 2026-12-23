@@ -12,5 +12,4 @@ if (root)
     </StrictMode>,
   )
 
-if (import.meta.env.PROD)
-  navigator.serviceWorker?.register('/service-worker.js')
+navigator.serviceWorker?.register('/service-worker.js')

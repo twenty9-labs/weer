@@ -1,8 +1,7 @@
 import { cn } from 'cn'
 import type { CSSProperties } from 'react'
-
+import { HEAVY, heightOf, MODERATE, type Step, WET } from '../../shared/rain'
 import { clock, formatNumber, useTexts } from '../lib/language'
-import { HEAVY, heightOf, MODERATE, type Step, WET } from '../lib/rain'
 import { rainTexts } from '../lib/texts'
 
 // A bar for every five minutes. The slider over them chooses the moment, for the map as well.
