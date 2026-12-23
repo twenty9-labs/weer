@@ -12,10 +12,10 @@ Een app die laat zien of het de komende twee uur gaat regenen op een plek in Ned
 
 - **Deze repo is openbaar.** Geen sleutels, geen namen van gebruikers, geen e-mailadressen, en geen adressen of links van een thuisnetwerk. Ook niet in voorbeelden, tests, commits, PR's of schermafbeeldingen.
 - **De KNMI-sleutel** staat lokaal in `.env` en online als geheim `KNMI_KEY`. Zet hem nooit in `wrangler.jsonc`, ook niet als het dashboard van Cloudflare dat voorstelt.
-- **Mergen is online zetten.** Elke push naar `main` staat binnen een paar minuten live. Werk dus in een branch, maak een PR, en merge pas als `check` slaagt. De controle `Workers Builds` van Cloudflare mislukt nu op elke branch; die telt alleen op `main`. Kijk daarna of de app en `/api/forecast` het nog doen.
+- **Mergen is online zetten.** Elke push naar `main` staat binnen een paar minuten live. Werk dus in een branch en maak een PR. De controle `Workers Builds` van Cloudflare mislukt nu op elke branch; die telt alleen op `main`. Kijk daarna of de app en `/api/forecast` het nog doen.
 - **Gegevens van gebruikers:** de server bewaart alleen iets zolang iemand op een melding wacht. Verandert dat, pas dan ook de README aan.
 - Geen vermelding van AI of mede-auteurs in commits en PR's.
-- **Merge niet met de knop op GitHub of met `gh pr merge`:** dan komt de profielnaam van de eigenaar in de openbare geschiedenis. Doe het met `git merge --ff-only` op `main` en push dat. GitHub sluit de PR dan zelf.
+- **Alleen de eigenaar merget.** GitHub weigert een directe push naar `main`, van iedereen, en een PR kan pas door als `check` slaagt. Een agent maakt de PR, meldt dat hij klaar is en wacht. Merge nooit zelf, ook niet met `gh pr merge` of `--admin`, en verander de regels van de repo niet.
 - Teksten voor de gebruiker en de uitleg zijn in het Nederlands. Code, commentaar, commits en PR's zijn in het Engels.
 - Stop alleen programma's die je zelf startte, met het procesnummer dat je bewaarde.
 
